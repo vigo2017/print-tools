@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>最优拼版方案</title>
+<style>
+:root{font:15px/1.55 system-ui,sans-serif;color:#172b34;background:#edf2f4;--accent:#08675f;--rule:#d5e1e5}*{box-sizing:border-box}body{margin:0}main{max-width:1150px;margin:auto;padding:clamp(12px,3vw,32px)}header{border-bottom:2px solid var(--accent);padding-bottom:12px}h1,h2,h3,p{margin:0 0 8px}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:20px}h3{font-size:16px}.panel,.plate{border:1px solid var(--rule);border-radius:10px;background:white;padding:16px;margin:14px 0}.plate{background:#fafcfc}.small{color:#48616a;font-size:13px}.bar,.metrics{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:610px}th,td{padding:7px;text-align:left;border-bottom:1px solid var(--rule)}th{background:#eff6f5}input,select,button{font:inherit;color:inherit;border:1px solid #a0b4b9;border-radius:5px;padding:6px 8px;background:white}td input,td select{width:100%;min-width:75px}label input{width:95px}button{cursor:pointer}button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.status{color:#a01b28;white-space:pre-line}.metrics span{background:#e9f4f2;padding:6px 10px;border-radius:6px}.diagram{display:block;width:100%;height:clamp(190px,45vw,350px);background:white;border:1px solid var(--rule)}details{margin-top:12px}summary{cursor:pointer} [hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<header><h1>最优拼版方案</h1><p>按版宽、整卷用料及开卷损耗，比较全款拼一版和各款独立印刷。</p></header>
+<section class="panel"><h2>产品与需求</h2>
+<form id="form"><div class="bar"><label for="maxWidth">版宽上限 (mm)</label><input id="maxWidth" type="number" min="0.01" max="300" step="0.01" value="300" required><span class="small">含两侧各 5 mm 留边，最高 300 mm；版长上限 350 mm</span></div>
+<div class="scroll"><table><thead><tr><th>产品名称</th><th>宽 (mm)</th><th>长 (mm)</th><th>出标方向</th><th>需求数量</th><th>操作</th></tr></thead><tbody id="inputs"></tbody></table></div>
+<fieldset><legend>材料规格（可混搭）</legend><div id="rolls" class="bar"></div><button id="addRoll" type="button">添加卷长</button><p class="small">勾选参加计算的卷长。预填仅为示例，可按实际规格修改；卷长按整米填写。</p></fieldset>
+<div class="bar"><button id="add" type="button">新增产品</button><button id="example" type="button">载入演示数据</button><button id="run" type="submit" class="primary">计算最省材料方案</button></div>
+<p class="small">出标方向指幅宽方向所用的边。选择「不限」时同时计算长边、短边沿幅宽的排法。同一款在同版内方向一致。</p></form><p id="status" class="status" role="status"></p></section>
+<section id="result" class="panel" hidden aria-live="polite"></section>
+<section class="panel small"><h2>计算口径</h2><p>沿用一行一组：最长的走纸边定组高；每组原样重复，走纸向右。幅宽列间留 3 mm；同款各列等距，列内和跨组净距一致，范围 3–10 mm。版长含末组到下一组的净距。</p><p>最终材料面积 = 最终版宽（米）× 所选整卷的总长度（米）。每版首卷损耗 150 米，后续每接一卷损耗 100 米；卷长扣除损耗后的有效米数需覆盖实际印刷走纸。拆版各自开卷、余料不共享。同一版允许混搭卷长；只比较全款一版与各款独立印刷，不搜索多个混拼子组。</p></section>
+</main>
+<script id="solver">
+'use strict';
+// 将尺寸转为 0.01 mm 整数，宽度、面积和间距边界用整数判断。
+const GAP=300, SIDE=500, LIMIT=35000, MAX_WIDTH=30000;
+const ceilDiv=(a,b)=>Math.floor((a+b-1)/b);
+function dimension(x,max,min=10){
+  const v=Number(x), n=Math.round(v*100);
+  return Number.isFinite(v)&&n>=min&&n<=max&&Math.abs(n-v*100)<1e-6?n:null;
+}
+// 印刷长度用 0.01 mm 整数；卷材用整米。首卷与后续卷分别扣除损耗。
+const METER=100000, FIRST_LOSS=150, SPLICE_LOSS=100;
+function rollSolver(raw){
+  const sizes=[...new Set(raw.map(Number))].sort((a,b)=>b-a);
+  if(!sizes.length||sizes.length>20||sizes.some(v=>!Number.isInteger(v)||v<1||v>10000)) throw Error('请选择 1–20 种整米卷长（1～10000 米）。');
+  const extra=sizes.filter(v=>v>SPLICE_LOSS), first=sizes.filter(v=>v>FIRST_LOSS);
+  if(!first.length) throw Error('至少选择一种大于 150 米的卷材作为首卷。');
+  // best[t]：由接卷提供至少 t 米有效长度时，最小的整卷总长。同长时选卷数少。
+  const best=[0], counts=[0], picked=[0];
+  function choose(printLength, details=false){
+    const need=ceilDiv(printLength,METER);
+    while(best.length<=need){
+      const t=best.length;
+      let gross=Infinity, count=Infinity, roll=0;
+      for(const size of extra){
+        const prev=Math.max(0,t-(size-SPLICE_LOSS));
+        const cost=size+best[prev], n=1+counts[prev];
+        if(cost<gross||(cost===gross&&n<count)){gross=cost;count=n;roll=size;}
+      }
+      best.push(gross);counts.push(count);picked.push(roll);
+    }
+    let selected;
+    for(const size of first){
+      const rest=Math.max(0,need-(size-FIRST_LOSS));
+      const gross=size+best[rest], count=1+counts[rest];
+      if(!selected||gross<selected.gross||(gross===selected.gross&&count<selected.count)) selected={gross,count,size,rest};
+    }
+    if(details){
+      const mix=new Map([[selected.size,1]]);
+      for(let t=selected.rest;t>0;){const size=picked[t];mix.set(size,(mix.get(size)||0)+1);t=Math.max(0,t-(size-SPLICE_LOSS));}
+      selected.mix=[...mix].sort((a,b)=>b[0]-a[0]);
+      selected.loss=FIRST_LOSS+SPLICE_LOSS*(selected.count-1);
+    }
+    return selected;
+  }
+  return choose;
+}
+function bestPlate(products, maxWidth, chooseRolls){
+  const room=maxWidth-2*SIDE+GAP;
+  const pitches=[...new Set(products.flatMap(p=>p.orients.map(o=>o.run+GAP)))].filter(p=>p<=LIMIT);
+  let best=null;
+  for(const pitch of pitches){
+    const opts=products.map(p=>p.orients.flatMap(o=>{
+      // 原型：基准款走纸边等于组高；短款每列 n 件，pitch/n - run 为净距。
+      const min=Math.max(1,ceilDiv(pitch,o.run+1000));
+      const max=Math.floor(pitch/(o.run+GAP));
+      if(o.cross+GAP>room) return [];
+      return Array.from({length:Math.max(0,max-min+1)},(_,i)=>({ ...o,n:min+i,anchor:o.run+GAP===pitch,unit:o.cross+GAP }));
+    }));
+    if(opts.some(o=>!o.length)||!opts.some(o=>o.some(x=>x.anchor))) continue;
+    const minWidths=opts.map(o=>Math.min(...o.map(x=>x.unit)));
+    const minSum=minWidths.reduce((a,b)=>a+b,0);
+    if(minSum>room) continue;
+    const capped=opts.map((os,i)=>os.map(o=>({...o,cap:Math.floor((room-minSum+minWidths[i])/o.unit)})).filter(o=>o.cap));
+    for(let repeat=1;repeat*pitch<=LIMIT;repeat++){
+      const length=repeat*pitch;
+      const candidates=new Set();
+      let lower=1;
+      for(let i=0;i<products.length;i++){
+        const demand=products[i].demand;
+        const maxYield=Math.max(...capped[i].map(o=>o.n*o.cap*repeat));
+        lower=Math.max(lower,ceilDiv(demand,maxYield));
+        for(const o of capped[i]){
+          const per=o.n*repeat;
+          for(let columns=1;columns<=Math.min(o.cap,ceilDiv(demand,per));columns++) candidates.add(ceilDiv(demand,columns*per));
+        }
+      }
+      // 任意布局的最小印数是某一款的 ceil(需求/每版数量)，必在候选中。
+      for(const impressions of candidates){
+        if(impressions<lower) continue;
+
+        const rows=[];
+        let total=0, extra=0, hasAnchor=false, upgrade=null;
+        for(let i=0;i<products.length;i++){
+          const p=products[i];
+          let row=null, anchor=null;
+          for(const o of capped[i]){
+            const columns=ceilDiv(p.demand,o.n*repeat*impressions);
+            if(columns>o.cap) continue;
+            const span=columns*o.unit, perPlate=columns*o.n*repeat, printed=perPlate*impressions;
+            const r={...o,columns,span,perPlate,printed,extra:printed-p.demand,product:p};
+            if(!row||span<row.span||(span===row.span&&r.extra<row.extra)) row=r;
+            if(o.anchor&&(!anchor||span<anchor.span||(span===anchor.span&&r.extra<anchor.extra))) anchor=r;
+          }
+          if(!row) break;
+          rows.push(row); total+=row.span; extra+=row.extra;
+          if(row.anchor) hasAnchor=true;
+          else if(anchor){
+            const dw=anchor.span-row.span, de=anchor.extra-row.extra;
+            if(!upgrade||dw<upgrade.dw||(dw===upgrade.dw&&de<upgrade.de)) upgrade={i,row:anchor,dw,de};
+          }
+        }
+        if(rows.length!==products.length) continue;
+        if(!hasAnchor){
+          if(!upgrade) continue;
+          rows[upgrade.i]=upgrade.row;total+=upgrade.dw;extra+=upgrade.de;
+        }
+        if(total>room) continue;
+        // 收紧到这组布局实际所需的整版印数，避免候选印数有富余。
+        const prints=Math.max(...rows.map(r=>ceilDiv(r.product.demand,r.perPlate)));
+        if(prints!==impressions){
+          extra=0;
+          for(const r of rows){r.printed=r.perPlate*prints;r.extra=r.printed-r.product.demand;extra+=r.extra;}
+        }
+        const width=total+2*SIDE-GAP, printLength=length*prints;
+        const rolls=chooseRolls(printLength), area=width*rolls.gross;
+        if(!best||area<best.area||(area===best.area&&(extra<best.extra||(extra===best.extra&&prints<best.prints)))){
+          best={rows,width,length,pitch,repeat,prints,area,extra,printLength};
+        }
+      }
+    }
+  }
+  if(best) best.rolls=chooseRolls(best.printLength,true);
+  return best;
+}
+function solve(raw, widthLimit, selectedRolls){
+  const chooseRolls=rollSolver(selectedRolls);
+  const limit=dimension(widthLimit,MAX_WIDTH,1);
+  if(limit===null||limit<=2*SIDE) throw Error('版宽上限须大于 10 mm（两侧留边），且不超过 300 mm，最多两位小数。');
+  if(!raw.length||raw.length>20) throw Error('请填写 1–20 款产品。');
+  const products=raw.map((p,index)=>{
+    const name=String(p.name||'').trim()||`产品 ${index+1}`;
+    const w=dimension(p.width,1000000), l=dimension(p.length,1000000), demand=Number(p.demand);
+    if(w===null||l===null||!Number.isInteger(demand)||demand<1||demand>1000000) throw Error(`${name}：尺寸需在 0.10–10000 mm 内，最多两位小数；需求量为 1–1000000 的整数。`);
+    const s=Math.min(w,l), t=Math.max(w,l), orients=[];
+    if(p.direction!=='long') orients.push({cross:s,run:t,direction:s===t?'正方形':'短边沿幅宽'});
+    if(p.direction!=='short'&&(s!==t||!orients.length)) orients.push({cross:t,run:s,direction:s===t?'正方形':'长边沿幅宽'});
+    return {name,index,demand,orients};
+  });
+  const singles=products.map(p=>bestPlate([p],limit,chooseRolls));
+  const impossible=products.filter((_,i)=>!singles[i]);
+  if(impossible.length) return {singles:singles.filter(Boolean), impossible, mixed:null, useMixed:false, splitArea:null};
+  if(products.length===1) return {singles,impossible,mixed:null,useMixed:false,splitArea:singles[0].area};
+  const mixed=bestPlate(products,limit,chooseRolls), splitArea=singles.reduce((a,b)=>a+b.area,0);
+  return {singles,impossible,mixed,splitArea,useMixed:!!mixed&&mixed.area<=splitArea};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const colors=['#bfe7d9','#aacdeb','#f7d1a3','#d5c7ed','#f7bfc0','#cce5a3','#f2dda4','#c6d9e3'];
+const fmt=n=>Number(n.toFixed(2)).toLocaleString('zh-CN');
+const mm=n=>fmt(n/100);
+const area=n=>(n/METER).toLocaleString('zh-CN',{maximumFractionDigits:5});
+const meters=n=>n.toLocaleString('zh-CN',{maximumFractionDigits:5});
+const units=n=>n.toLocaleString('zh-CN');
+function node(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
+function stale(){ $('result').hidden=true;$('status').textContent=''; }
+function sync(){ $('add').disabled=$('inputs').rows.length>=20; for(const b of $('inputs').querySelectorAll('button')) b.disabled=$('inputs').rows.length===1; }
+function add(data={}){
+  const tr=$('inputs').insertRow();
+  for(const [key,label,type,value] of [['name','产品名称','text',data.name],['width','产品宽度','number',data.width],['length','产品长度','number',data.length],['direction','出标方向','select',data.direction],['demand','需求数量','number',data.demand]]){
+    const e=node(type==='select'?'select':'input');e.dataset.field=key;e.setAttribute('aria-label',label);
+    if(type==='select') for(const [v,k] of [['auto','不限'],['short','短边沿幅宽'],['long','长边沿幅宽']]){const o=node('option',k);o.value=v;e.append(o);}
+    else{e.type=type;if(type==='number'){e.required=true;e.step=key==='demand'?'1':'0.01';e.min=key==='demand'?'1':'0.1';e.max=key==='demand'?'1000000':'10000';}}
+    e.value=value??(type==='select'?'auto':'');tr.insertCell().append(e);
+  }
+  const btn=node('button','删除');btn.type='button';btn.onclick=()=>{tr.remove();sync();stale();};tr.insertCell().append(btn);sync();
+}
+function addRoll(size=''){
+  const box=node('span'); box.className='bar';
+  const use=node('input');use.type='checkbox';use.checked=true;use.setAttribute('aria-label','参与计算');
+  const field=node('input');field.type='number';field.min='1';field.max='10000';field.step='1';field.value=size;field.required=true;field.style.width='88px';field.setAttribute('aria-label','卷长（米）');
+  use.onchange=()=>{field.disabled=!use.checked;stale();};
+  const remove=node('button','移除');remove.type='button';remove.onclick=()=>{box.remove();$('addRoll').disabled=false;stale();};
+  box.append(use,field,node('span','米/卷'),remove);$('rolls').append(box);
+  $('addRoll').disabled=$('rolls').children.length>=20;
+}
+function draw(plate){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('diagram');
+  const W=plate.length/100,H=plate.width/100;
+  svg.setAttribute('viewBox',`-14 -12 ${W+28} ${H+24}`);svg.setAttribute('role','img');svg.setAttribute('aria-label','整版示意图，走纸向右');
+  function put(tag,attrs,text){const el=document.createElementNS(svg.namespaceURI,tag);for(const[k,v] of Object.entries(attrs))el.setAttribute(k,v);if(text)el.textContent=text;svg.append(el);}
+  put('rect',{x:0,y:0,width:W,height:H,fill:'#f1f7f8',stroke:'#536b76','stroke-width':.6});
+  let y=SIDE/100;
+  for(const r of plate.rows){
+    for(let c=0;c<r.columns;c++){
+      for(let rep=0;rep<plate.repeat;rep++) for(let k=0;k<r.n;k++){
+        const x=(rep*plate.pitch+k*plate.pitch/r.n)/100, h=r.cross/100, l=r.run/100;
+        put('rect',{x,y,width:l,height:h,fill:colors[r.product.index%colors.length],stroke:'#3d555b','stroke-width':.35});
+        if(Math.min(h,l)>=7) put('text',{x:x+l/2,y:y+h/2,'font-size':Math.min(6,h*.48,l*.48),'text-anchor':'middle','dominant-baseline':'central',fill:'#16262e'},String(r.product.index+1));
+      }
+      y+=(r.cross+GAP)/100;
+    }
+  }
+  for(let i=1;i<plate.repeat;i++) put('line',{x1:i*plate.pitch/100,x2:i*plate.pitch/100,y1:0,y2:H,stroke:'#4a6570','stroke-dasharray':'2 2','stroke-width':.5});
+  return svg;
+}
+function table(headers,rows){const wrap=node('div');wrap.className='scroll';const t=node('table'),h=t.createTHead().insertRow();for(const x of headers)h.append(node('th',x));const b=t.createTBody();for(const row of rows){const r=b.insertRow();for(const x of row)r.insertCell().textContent=x;}wrap.append(t);return wrap;}
+function card(p,title){
+  const el=node('article');el.className='plate';el.append(node('h3',title));
+  const metrics=node('div');metrics.className='metrics';
+  const rolls=p.rolls, print=p.printLength/METER, use=print+rolls.loss;
+  for(const s of [`版宽 × 版长：${mm(p.width)} × ${mm(p.length)} mm`,`重复 ${p.repeat} 组，每组 ${mm(p.pitch)} mm`,`整版印 ${units(p.prints)} 次`,`计算需求长度 ${meters(print)} m`,`损耗 ${meters(rolls.loss)} m（首卷 150 + 接卷 ${meters(rolls.loss-150)}）`,`预计使用长度 ${meters(use)} m`,`整卷用料 ${meters(rolls.gross)} m`,`整卷余量 ${meters((rolls.gross-rolls.loss)-print)} m`,`最终面积 ${area(p.area)} m²`]) metrics.append(node('span',s));
+  const rollLine=node('p',`选卷：${rolls.mix.map(([length,count])=>`${meters(length)} 米 × ${units(count)} 卷`).join(' + ')}；共 ${units(rolls.count)} 卷（首卷 ${meters(rolls.size)} 米）`);
+  const caption=node('p','走纸方向 →　｜　虚线分隔重复组；图中编号对应下表。');caption.className='small';
+  el.append(metrics,rollLine,caption,draw(p),table(['产品','出标方向','每组列数 × 每列件数','每版件数','需求','预计印量','多印'],p.rows.map(r=>[`${r.product.index+1}. ${r.product.name}`,r.direction,`${r.columns} × ${r.n}`,units(r.perPlate),units(r.product.demand),units(r.printed),units(r.extra)])));return el;
+}
+function render(o,total){
+  const r=$('result');r.replaceChildren();r.hidden=false;
+  if(o.impossible.length){
+    r.append(node('h2','部分产品无法排版'),node('p',`以下产品连独立单版也无法满足当前宽度、版长或方向限制：${o.impossible.map(p=>p.name).join('、')}。下方仅显示可排产品，不计作全单方案。`));
+    for(const s of o.singles) r.append(card(s,s.rows[0].product.name));return;
+  }
+  r.append(node('h2',o.useMixed?'推荐：全款拼一版':total===1?'推荐：独立单版':'推荐：各款分别单印'));
+  if(total>1){
+    r.append(table(['方案','版数','整卷用料总面积','结果'],[['全款拼一版',o.mixed?'1':'—',o.mixed?`${area(o.mixed.area)} m²`:'无可行方案',o.useMixed?'推荐':o.mixed?'耗料更多':'尺寸或组内间距不匹配'],['各款独立印刷',String(o.singles.length),`${area(o.splitArea)} m²`,o.useMixed?'备选':'推荐']]));
+    if(o.mixed&&o.mixed.area!==o.splitArea) r.append(node('p',`推荐方案比备选少用 ${area(Math.abs(o.mixed.area-o.splitArea))} m²。`));
+    else if(o.mixed)r.append(node('p','两种方案用料相同，优先用一版。'));
+  }
+  const singleCards=()=>o.singles.map(s=>card(s,s.rows[0].product.name));
+  r.append(...(o.useMixed?[card(o.mixed,'全款拼版')]:singleCards()));
+  if(o.mixed){const d=node('details');d.append(node('summary',o.useMixed?'查看各款独立排法':'查看全款拼版排法'),...(o.useMixed?singleCards():[card(o.mixed,'全款拼版')]));r.append(d);}
+}
+$('add').onclick=()=>{add();stale();};$('form').addEventListener('input',stale);
+$('example').onclick=()=>{$('inputs').replaceChildren();$('maxWidth').value=300;add({name:'演示 A',width:50,length:50,demand:6});add({name:'演示 B',width:50,length:50,demand:6});stale();};
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();stale();
+  const raw=[...$('inputs').rows].map(row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(x=>[x.dataset.field,x.value])));
+  const selected=[...$('rolls').children].filter(box=>box.querySelector('input[type=checkbox]').checked).map(box=>box.querySelector('input[type=number]').value);
+  try{render(solve(raw,$('maxWidth').value,selected),raw.length);}catch(err){$('status').textContent=err.message;}
+});
+$('addRoll').onclick=()=>{addRoll();stale();};
+[500,1000].forEach(addRoll);
+add();
+</script>
+</body></html>

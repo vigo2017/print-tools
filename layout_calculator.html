@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="bharycZic8axsedWPOpUEW">
+<head data-page-node-id="iWZ4ir6ldkYDznMeX7aTn8">
+<meta charset="UTF-8" data-page-node-id="7Ve4Ol6zADN6xfoq3ryLYe">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="kplBBfI8dgOxtxATEe4zXm">
+<title>排版计算器</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e6e8eb; --txt:#222; --sub:#666;
+    --accent:#2563eb; --accent2:#0ea5a4; --warn:#dc2626; --ok:#16a34a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",Helvetica,Arial,sans-serif;
+    font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+  .wrap{max-width:860px;margin:0 auto;padding:16px}
+  h1{font-size:20px;margin:6px 0 14px}
+  h2{font-size:15px;margin:0 0 12px;color:var(--sub);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field.full{grid-column:1/-1}
+  label{font-size:13px;color:var(--sub)}
+  input,select{width:100%;padding:9px 10px;border:1px solid var(--line);
+    border-radius:8px;font-size:15px;background:#fff;color:var(--txt)}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .hint{font-size:12px;color:var(--sub);margin-top:2px}
+  .results{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .res{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;
+    display:flex;flex-direction:column}
+  .res.best{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.08)}
+  .res h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;background:var(--accent);color:#fff;border-radius:6px;
+    padding:2px 7px;font-weight:600}
+  .nums{display:flex;gap:10px;margin:4px 0 10px}
+  .num{flex:1;background:#f7f9fc;border:1px solid var(--line);border-radius:8px;
+    padding:8px;text-align:center}
+  .num .v{font-size:22px;font-weight:700;color:var(--accent)}
+  .num .v.g{color:var(--accent2)}
+  .num .k{font-size:12px;color:var(--sub)}
+  .total{font-size:14px;margin-top:auto;padding-top:8px}
+  .total b{font-size:18px;color:var(--ok)}
+  svg{width:100%;height:auto;display:block;margin-top:6px;background:#fafbfc;
+    border:1px solid var(--line);border-radius:8px}
+  .err{color:var(--warn);font-size:13px;margin-top:8px;min-height:18px}
+  .compare{background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:12px 16px;font-size:14px}
+  .compare b{color:var(--accent)}
+  .cap{font-size:11px;color:var(--sub);margin-top:5px;line-height:1.4}
+  .near{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;
+    padding:8px 10px;font-size:12.5px;margin-top:10px;line-height:1.7;display:none}
+  .near b{color:#c2410c}
+  #resM .tag{display:none}
+  @media(max-width:560px){.grid,.results{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-page-node-id="mpUwYL2GoBDkckpSapFKkU">
+<div class="wrap" data-page-node-id="CLbGC16b4KS7H9AAy6pKvV">
+  <h1 data-page-node-id="YjV92pxMUyz3f0csfGup4y">排版计算器</h1>
+
+  <div class="card" data-page-node-id="zkCpwtktHY1qZPfbyUAXgF">
+    <h2 data-page-node-id="qWkybpJPvLoBrFPHVLnuqD">参数设置</h2>
+    <div class="grid" data-page-node-id="UM5IVCrNjZqOqvkwgQ1RaE">
+      <div class="field full" data-page-node-id="05RxWRJv9q27Gr7Sr8LUZD">
+        <label data-page-node-id="NzFM8LxGIo365je0rFxUib">纸张尺寸</label>
+        <select id="paper" data-page-node-id="tPXRBlYY15uDoyoRCBQyCD">
+          <option value="tb1" data-page-node-id="OOtOKu1cjwI7wQgL2icreK" selected>铜版纸1（320 × 450 mm）</option>
+          <option value="tb2" data-page-node-id="tB2qZLbN8wQgL2iCrEKx1">铜版纸2（320 × 470 mm）</option>
+          <option value="hc" data-page-node-id="kntRjn5Yx9A1MFW9H8a1vE">合成纸（320 × 450 mm）</option>
+          <option value="sj" data-page-node-id="aVLVau426H7pAHm0UMRAWh">水晶膜（320 × 600 mm）</option>
+          <option value="custom" data-page-node-id="MZ8upid9ZNJ0r2Wt5E7saI">自定义</option>
+        </select>
+      </div>
+      <div class="field" data-page-node-id="qfocDuFGkfx4I9xOPP8wSv">
+        <label data-page-node-id="HjoLUj73s3Zj13BrQXiTmT">纸张宽 W（mm）</label>
+        <input id="pw" type="number" min="1" step="1" value="320" data-page-node-id="DwqzUsBwDB47C5wpk8E06I">
+      </div>
+      <div class="field" data-page-node-id="SDArBnDmuEtA5XqwxaGfNz">
+        <label data-page-node-id="HdnRXlK8Cz9XLxG48PUnlX">纸张高 H（mm）</label>
+        <input id="ph" type="number" min="1" step="1" value="450" data-page-node-id="38MTRP4B4fonlk1LROaRsL">
+      </div>
+      <div class="field" data-page-node-id="IiFR3KX057ZxsSvudTGnMx">
+        <label data-page-node-id="Q9ATdJr4y4AFF8OHDDH9Cx">模切点距页边距（mm）</label>
+        <input id="margin" type="number" min="0" step="0.5" value="10" data-page-node-id="FZhMc5UIGX1vP0mA85vXAm">
+        <div class="hint" data-page-node-id="963x8exQophuIqIGt8pvfC">默认 10mm，四边统一留白</div>
+      </div>
+      <div class="field" data-page-node-id="4VCvnXesGjA7qI83VMzRIW">
+        <label data-page-node-id="ZhPdBj5kiI484u14Rd3JF5">出血大小（mm）</label>
+        <input id="bleed" type="number" min="0" step="0.5" value="1.5" data-page-node-id="3Or3XwHrAK8vdTSDO83EIn">
+        <div class="hint" data-page-node-id="GOr18ALxJ25NFwX948LkLa">水晶膜 2.5mm，其余默认 1.5mm（可改）</div>
+      </div>
+      <div class="field" data-page-node-id="DDehSodCmgG2FXae8vKvB6">
+        <label data-page-node-id="UPZeHwW1gYcYwR34PYSCTf">产品长边（mm）</label>
+        <input id="pl" type="number" min="1" step="1" value="90" data-page-node-id="DFTkBvgnQl78JeL1d8xlVD">
+      </div>
+      <div class="field" data-page-node-id="DCS6tmvbSmxGE6MeDAziha">
+        <label data-page-node-id="Rx4D7q2lBSvwkfSpJIAaOr">产品短边（mm）</label>
+        <input id="ps" type="number" min="1" step="1" value="50" data-page-node-id="jCpnGWdhseVCifdNFhOcpz">
+      </div>
+    </div>
+    <div class="err" id="err" data-page-node-id="ABE2YbPurYeUqTzF2rV1NK"></div>
+  </div>
+
+  <div class="compare" id="compare" data-page-node-id="WiCg15ZpFflsZN665rDbB8"></div>
+  <div class="near" id="near" data-page-node-id="near"></div>
+
+  <div class="results" style="margin-top:14px" data-page-node-id="pyVLNzS7l5qowSOAZTA594">
+    <div class="res" id="resH" data-page-node-id="SkB7qAO7Otvu9HgpiXyhcc">
+      <h3 data-page-node-id="SyEPM6qHQIIatOUVypnzFg">横排 <span class="tag" id="tagH" style="display:none" data-page-node-id="o80ZOzAE0QJ0xJ2GvZ6gtS">更优</span></h3>
+      <div class="hint" style="margin:-4px 0 8px" data-page-node-id="BlL3kkqVXTOpXC8y5RsgXI">产品长边沿纸张宽方向</div>
+      <div class="nums" data-page-node-id="MJmyITaXnCZHSsw7fgO1PP">
+        <div class="num" data-page-node-id="oC6rsT7dIDz08SAL4SQsxI"><div class="v" id="hRow" data-page-node-id="YQoFkaMRIoEccBpV9csAHt">0</div><div class="k" data-page-node-id="bGYTEjbY7xpxSdMfrhYClB">每行</div></div>
+        <div class="num" data-page-node-id="SGeRgp0yfZXtkvfdKHDqmG"><div class="v g" id="hCol" data-page-node-id="2ECXdYv3Z5wMAiAQmchbzq">0</div><div class="k" data-page-node-id="EkZ2vGegnqUcGxoNomtqs4">每列</div></div>
+      </div>
+      <div class="total" data-page-node-id="9bkRXMA55tpabXdAZg5pfW">共 <b id="hTotal" data-page-node-id="i2U6EppqSWFv8FwHFArKwT">0</b> 个 / 张</div>
+      <div id="svgH" data-page-node-id="QbYUaai8BQ2JMBLb4L9IsB"></div>
+    </div>
+    <div class="res" id="resV" data-page-node-id="dfBYZi2UgtAoNdaUI6rNzG">
+      <h3 data-page-node-id="8nGJPIT0Y6gMxGHxHUe8Ka">竖排 <span class="tag" id="tagV" style="display:none" data-page-node-id="4UpKq1XdwXSGCwOVllvT2t">更优</span></h3>
+      <div class="hint" style="margin:-4px 0 8px" data-page-node-id="LNCBdizto0f8bTPjjIK7d7">产品长边沿纸张高方向</div>
+      <div class="nums" data-page-node-id="ISynhFqGOwUPcfY97nYuLB">
+        <div class="num" data-page-node-id="IEoy6knIzLH3seMFmGwaOo"><div class="v" id="vRow" data-page-node-id="D1Z3TpT1amgHfbBFQg1jXw">0</div><div class="k" data-page-node-id="WO2pynTFsUg6q8lfn8hnCx">每行</div></div>
+        <div class="num" data-page-node-id="RVOYruNJM9zIUQflTNPF6w"><div class="v g" id="vCol" data-page-node-id="5NXmZAHpSox3KRWlHLL5em">0</div><div class="k" data-page-node-id="kZzoFBNOCN7WL9EDxYkFxi">每列</div></div>
+      </div>
+      <div class="total" data-page-node-id="I2b8u5NOTdyDsIBunxY52j">共 <b id="vTotal" data-page-node-id="5LoA6rHKDrFw2BFoAHkuz1">0</b> 个 / 张</div>
+      <div id="svgV" data-page-node-id="n0w7s1x9aUvVQv2neSHQKa"></div>
+    </div>
+  </div>
+
+  <div class="card" id="resM" data-page-node-id="resM" style="display:none">
+    <h2 style="display:flex;align-items:center;gap:8px">混排（横竖混合）<span class="tag" id="tagM">更优</span></h2>
+    <div class="hint" style="margin:-4px 0 8px">同一张纸内混合横放与竖放，自动搜索更优排法</div>
+    <div class="nums"><div class="num"><div class="v" id="mTotal">0</div><div class="k">混排合计（个/张）</div></div></div>
+    <div id="svgM"></div>
+    <div class="err" id="mNote"></div>
+  </div>
+</div>
+
+<script>
+const PAPERS = {
+  a4:     {w:210, h:270, bleed:1.5},
+  tb1:    {w:320, h:450, bleed:1.5},
+  tb2:    {w:320, h:470, bleed:1.5},
+  hc:     {w:320, h:450, bleed:1.5},
+  sj:     {w:320, h:600, bleed:2.5},
+  custom: {w:null, h:null, bleed:1.5}
+};
+
+const $ = id => document.getElementById(id);
+const paperSel = $('paper');
+const pw=$('pw'), ph=$('ph'), margin=$('margin'), bleed=$('bleed'),
+      pl=$('pl'), ps=$('ps');
+
+// 选纸张预设：填入宽高与出血（自定义不清空宽高，便于沿用）
+paperSel.addEventListener('change', () => {
+  const p = PAPERS[paperSel.value];
+  if (paperSel.value !== 'custom') {
+    if (p.w != null) pw.value = p.w;
+    if (p.h != null) ph.value = p.h;
+  }
+  bleed.value = p.bleed;
+  calc();
+});
+
+['input','change'].forEach(ev=>{
+  [pw,ph,margin,bleed,pl,ps].forEach(el=>el.addEventListener(ev, calc));
+});
+
+// 工程图式尺寸标注：尺寸线 + 两端箭头 + 延伸线 + 数字（画在图上，非单纯文字）
+const DIMC='#b45309';
+const f1=n=>Number(n).toFixed(1);
+function dimH(x1,x2,y,label,extY){           // 水平尺寸标注；extY=被标注特征(边)的 y，用于画延伸线
+  const a=4.2,h=1.7;
+  let r=`<line x1="${f1(x1)}" y1="${f1(y)}" x2="${f1(x2)}" y2="${f1(y)}" stroke="${DIMC}" stroke-width="0.8"/>`;
+  r+=`<polygon points="${f1(x1)},${f1(y)} ${f1(x1+a)},${f1(y-h)} ${f1(x1+a)},${f1(y+h)}" fill="${DIMC}"/>`;
+  r+=`<polygon points="${f1(x2)},${f1(y)} ${f1(x2-a)},${f1(y-h)} ${f1(x2-a)},${f1(y+h)}" fill="${DIMC}"/>`;
+  if(extY!=null){
+    r+=`<line x1="${f1(x1)}" y1="${f1(y-2)}" x2="${f1(x1)}" y2="${f1(extY)}" stroke="${DIMC}" stroke-width="0.5" stroke-dasharray="2 2"/>`;
+    r+=`<line x1="${f1(x2)}" y1="${f1(y-2)}" x2="${f1(x2)}" y2="${f1(extY)}" stroke="${DIMC}" stroke-width="0.5" stroke-dasharray="2 2"/>`;
+  }
+  const mx=(x1+x2)/2;
+  r+=`<rect x="${f1(mx-12)}" y="${f1(y-10.5)}" width="24" height="13" rx="2" fill="#ffffff" opacity="0.95"/>`;
+  r+=`<text x="${f1(mx)}" y="${f1(y-1)}" text-anchor="middle" font-size="9.5" fill="${DIMC}">${label}</text>`;
+  return r;
+}
+function dimV(y1,y2,x,label,extX,side){       // 垂直尺寸标注；extX=被标注特征的 x；side=数字放线的哪侧
+  const a=4.2,h=1.7;
+  let r=`<line x1="${f1(x)}" y1="${f1(y1)}" x2="${f1(x)}" y2="${f1(y2)}" stroke="${DIMC}" stroke-width="0.8"/>`;
+  r+=`<polygon points="${f1(x)},${f1(y1)} ${f1(x-h)},${f1(y1+a)} ${f1(x+h)},${f1(y1+a)}" fill="${DIMC}"/>`;
+  r+=`<polygon points="${f1(x)},${f1(y2)} ${f1(x-h)},${f1(y2-a)} ${f1(x+h)},${f1(y2-a)}" fill="${DIMC}"/>`;
+  if(extX!=null){
+    r+=`<line x1="${f1(x-2)}" y1="${f1(y1)}" x2="${f1(extX)}" y2="${f1(y1)}" stroke="${DIMC}" stroke-width="0.5" stroke-dasharray="2 2"/>`;
+    r+=`<line x1="${f1(x-2)}" y1="${f1(y2)}" x2="${f1(extX)}" y2="${f1(y2)}" stroke="${DIMC}" stroke-width="0.5" stroke-dasharray="2 2"/>`;
+  }
+  const my=(y1+y2)/2, left=(side==='left');
+  r+=`<rect x="${f1(left?x-25:x+3)}" y="${f1(my-7)}" width="22" height="14" rx="2" fill="#ffffff" opacity="0.95"/>`;
+  r+=`<text x="${f1(left?x-4:x+4)}" y="${f1(my+3.3)}" text-anchor="${left?'end':'start'}" font-size="9.5" fill="${DIMC}">${label}</text>`;
+  return r;
+}
+
+function gridSVG(W,H,m,b,cellW,cellH,rows,cols,L,S){
+  const maxW=240, maxH=300;
+  const scale=Math.min(maxW/W, maxH/H);
+  const sw=W*scale, sh=H*scale;
+  const mv=m*scale, cv=cellW*scale, ch=cellH*scale, bv=b*scale;
+  const cellPx=Math.min(cv,ch);
+  const sampled = cellPx < 8 || (rows*cols) > 500;
+  const sr = sampled ? Math.min(rows, 14) : rows;
+  const sc = sampled ? Math.min(cols, 14) : cols;
+  // 四周留出标注带，放置尺寸标注线
+  const padL=34, padT=34, padR=40, padB=10;
+  const vbX=(-padL).toFixed(1), vbY=(-padT).toFixed(1);
+  const vbW=(sw+padL+padR).toFixed(1), vbH=(sh+padT+padB).toFixed(1);
+  let r=`<svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">`;
+  r+=`<rect x="0" y="0" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>`;
+  r+=`<rect x="${mv.toFixed(1)}" y="${mv.toFixed(1)}" width="${(sw-2*mv).toFixed(1)}" height="${(sh-2*mv).toFixed(1)}" fill="none" stroke="#e2e8f0" stroke-dasharray="3 2"/>`;
+  for(let i=0;i<sr;i++){
+    for(let j=0;j<sc;j++){
+      const x=mv+j*cv, y=mv+i*ch;
+      r+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cv.toFixed(1)}" height="${ch.toFixed(1)}" fill="#dbeafe"/>`;
+      r+=`<rect x="${(x+bv).toFixed(1)}" y="${(y+bv).toFixed(1)}" width="${(cv-2*bv).toFixed(1)}" height="${(ch-2*bv).toFixed(1)}" fill="#2563eb"/>`;
+    }
+  }
+  // —— 尺寸标注（画在图上）——
+  r+=dimH(0, sw, -22, `${W}`, 0);                 // 纸张宽（上方）
+  r+=dimV(0, sh, sw+15, `${H}`, sw, 'right');     // 纸张高（右侧）
+  if(rows>0 && cols>0){                           // 左上角单个产品（成品内框）
+    r+=dimH(mv+bv, mv+cv-bv, -8, `${Math.round(cellW-2*b)}`, mv+bv);
+    r+=dimV(mv+bv, mv+ch-bv, -10, `${Math.round(cellH-2*b)}`, mv+bv, 'left');
+  }
+  r+=`</svg>`;
+  const cap = (sampled ? `仅示例前 ${sr}×${sc}（实际 ${rows}×${cols}=${rows*cols} 个）` : '已排满整张');
+  return { svg:r, caption:cap };
+}
+
+// 需求1：多排一行/列刚超页边距 5mm 内 → 提示方向、数量与模切点位置
+function nearMissLines(uw,uh,W,H,m,b,cellW,cellH,rows,cols){
+  const out=[];
+  // 列方向：多挤 1 列时，「模切点距页边距」(即界面所填边距 m) 必须内缩；按 1mm 步进推算内缩后的值
+  const remW=uw-cols*cellW, needW=cellW-remW;
+  if(cols>0 && needW>0 && needW<=5){
+    let fitK=-1;
+    for(let k=1;k<=5;k++){
+      if(m-k<=0) break;                       // 边距不能为负
+      if((W-2*(m-k)) >= (cols+1)*cellW){ fitK=k; break; }
+    }
+    if(fitK>0){
+      const nm=m-fitK;                          // 内缩后：模切点距页边距
+      const nCols=Math.floor((W-2*nm)/cellW);
+      const nRows=Math.floor((H-2*nm)/cellH);
+      const nTotal=nCols*nRows;
+      out.push(`当前 每行 ${cols} 列 × 每列 ${rows} 行 = ${cols*rows} 个/张；若将「模切点距页边距」由 ${m}mm 内缩 ${fitK}mm 至 <b>${nm}mm</b>，可多排 1 列 → 每行 ${nCols} 列 × 每列 ${nRows} 行 = <b>${nTotal}</b> 个/张，此时模切点距页边距 ${nm}mm。`);
+    } else {
+      out.push(`多排 1 列需内缩边距 >5mm（当前每行 ${cols} 列，余宽 ${remW.toFixed(1)}mm），建议改产品尺寸或纸张。`);
+    }
+  }
+  // 行方向
+  const remH=uh-rows*cellH, needH=cellH-remH;
+  if(rows>0 && needH>0 && needH<=5){
+    let fitK=-1;
+    for(let k=1;k<=5;k++){
+      if(m-k<=0) break;
+      if((H-2*(m-k)) >= (rows+1)*cellH){ fitK=k; break; }
+    }
+    if(fitK>0){
+      const nm=m-fitK;
+      const nCols=Math.floor((W-2*nm)/cellW);
+      const nRows=Math.floor((H-2*nm)/cellH);
+      const nTotal=nCols*nRows;
+      out.push(`当前 每列 ${rows} 行 × 每行 ${cols} 列 = ${rows*cols} 个/张；若将「模切点距页边距」由 ${m}mm 内缩 ${fitK}mm 至 <b>${nm}mm</b>，可多排 1 行 → 每列 ${nRows} 行 × 每行 ${nCols} 列 = <b>${nTotal}</b> 个/张，此时模切点距页边距 ${nm}mm。`);
+    } else {
+      out.push(`多排 1 行需内缩边距 >5mm（当前每列 ${rows} 行，余高 ${remH.toFixed(1)}mm），建议改产品尺寸或纸张。`);
+    }
+  }
+  return out;
+}
+
+// 需求2：横竖混合排法（单产品尺寸、允许 90° 旋转），枚举单刀分切（竖切/横切）两区各一方向，取总数最大
+function computeMixed(uw,uh,L,S,b){
+  const hCellW=L+2*b, hCellH=S+2*b;
+  const vCellW=S+2*b, vCellH=L+2*b;
+  const A={cellW:hCellW,cellH:hCellH,key:'H'}, B={cellW:vCellW,cellH:vCellH,key:'V'};
+  let best=null;
+  const consider=(regions,total)=>{ if(!best || total>best.total) best={total,regions}; };
+  for(const [oa,ob] of [[A,B],[B,A]]){
+    const maxColsA=Math.floor(uw/oa.cellW);
+    for(let a=0;a<=maxColsA;a++){
+      const leftW=a*oa.cellW, rightW=uw-leftW;
+      if(rightW<-1e-9) continue;
+      const rowsA=Math.floor(uh/oa.cellH);
+      const colsB=Math.floor(rightW/ob.cellW);
+      const rowsB=Math.floor(uh/ob.cellH);
+      const total=a*rowsA+colsB*rowsB;
+      if(total>0) consider([
+        {orient:oa.key,x:0,y:0,w:leftW,h:uh,cellW:oa.cellW,cellH:oa.cellH,rows:rowsA,cols:a},
+        {orient:ob.key,x:leftW,y:0,w:rightW,h:uh,cellW:ob.cellW,cellH:ob.cellH,rows:rowsB,cols:colsB}
+      ], total);
+    }
+    const maxRowsA=Math.floor(uh/oa.cellH);
+    for(let c=0;c<=maxRowsA;c++){
+      const topH=c*oa.cellH, botH=uh-topH;
+      if(botH<-1e-9) continue;
+      const colsA=Math.floor(uw/oa.cellW);
+      const rowsB=Math.floor(botH/ob.cellH);
+      const colsB=Math.floor(uw/ob.cellW);
+      const total=c*colsA+colsB*rowsB;
+      if(total>0) consider([
+        {orient:oa.key,x:0,y:0,w:uw,h:topH,cellW:oa.cellW,cellH:oa.cellH,rows:c,cols:colsA},
+        {orient:ob.key,x:0,y:topH,w:uw,h:botH,cellW:ob.cellW,cellH:ob.cellH,rows:rowsB,cols:colsB}
+      ], total);
+    }
+  }
+  return best;
+}
+
+function mixedSVG(layout,W,H,m,b,uw,uh,L,S){
+  const maxW=240, maxH=300;
+  const scale=Math.min(maxW/W, maxH/H);
+  const sw=W*scale, sh=H*scale, mv=m*scale, bv=b*scale;
+  const tiny = Math.min(...layout.regions.map(r=>Math.min(r.cellW,r.cellH)))*scale < 8;
+  const padL=34, padT=34, padR=40, padB=10;
+  const vbX=(-padL).toFixed(1), vbY=(-padT).toFixed(1);
+  const vbW=(sw+padL+padR).toFixed(1), vbH=(sh+padT+padB).toFixed(1);
+  let r=`<svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">`;
+  r+=`<rect x="0" y="0" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>`;
+  r+=`<rect x="${mv.toFixed(1)}" y="${mv.toFixed(1)}" width="${(sw-2*mv).toFixed(1)}" height="${(sh-2*mv).toFixed(1)}" fill="none" stroke="#e2e8f0" stroke-dasharray="3 2"/>`;
+  layout.regions.forEach(reg=>{
+    const cx=reg.cellW*scale, cy=reg.cellH*scale;
+    const sr=tiny?Math.min(reg.rows,14):reg.rows, sc=tiny?Math.min(reg.cols,14):reg.cols;
+    for(let i=0;i<sr;i++) for(let j=0;j<sc;j++){
+      const x=mv+(reg.x+j*reg.cellW)*scale, y=mv+(reg.y+i*reg.cellH)*scale;
+      r+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cx.toFixed(1)}" height="${cy.toFixed(1)}" fill="#dbeafe"/>`;
+      r+=`<rect x="${(x+bv).toFixed(1)}" y="${(y+bv).toFixed(1)}" width="${(cx-2*bv).toFixed(1)}" height="${(cy-2*bv).toFixed(1)}" fill="#2563eb"/>`;
+    }
+  });
+  const a=layout.regions[0];
+  if(layout.regions.length>1){
+    if(a.w < uw-1e-6){
+      const x=mv+a.w*scale;
+      r+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${sh.toFixed(1)}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3"/>`;
+    } else {
+      const y=mv+a.h*scale;
+      r+=`<line x1="0" y1="${y.toFixed(1)}" x2="${sw.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3"/>`;
+    }
+  }
+  // —— 尺寸标注（画在图上）——
+  r+=dimH(0, sw, -22, `${W}`, 0);                 // 纸张宽（上方）
+  r+=dimV(0, sh, sw+15, `${H}`, sw, 'right');     // 纸张高（右侧）
+  const rg0=layout.regions[0];
+  if(rg0 && rg0.rows>0 && rg0.cols>0){            // 左上角第一个产品（成品内框）
+    const px=mv+rg0.x*scale, py=mv+rg0.y*scale;
+    const pcw=rg0.cellW*scale, pch=rg0.cellH*scale;
+    r+=dimH(px+bv, px+pcw-bv, -8, `${Math.round(rg0.cellW-2*b)}`, py+bv);
+    r+=dimV(py+bv, py+pch-bv, -10, `${Math.round(rg0.cellH-2*b)}`, px+bv, 'left');
+  }
+  r+=`</svg>`;
+  const orientCnt=layout.regions.map(rg=>(rg.orient==='H'?'横':'竖')+` ${rg.rows*rg.cols}`).join(' + ');
+  const cap=`混排：${orientCnt}` + (tiny?'（仅示例前 14×14/区）':'（已排满）');
+  return { svg:r, caption:cap };
+}
+
+function calc(){
+  const W=parseFloat(pw.value), H=parseFloat(ph.value);
+  const m=parseFloat(margin.value)||0;
+  const b=parseFloat(bleed.value)||0;
+  const L=parseFloat(pl.value), S=parseFloat(ps.value);
+  const err=$('err'); err.textContent='';
+
+  if(!(W>0)||!(H>0)||!(L>0)||!(S>0)){
+    err.textContent='请填写有效的纸张与产品尺寸（均需大于 0）。';
+    renderEmpty(); return;
+  }
+  const uw=W-2*m, uh=H-2*m;
+  if(uw<=0||uh<=0){
+    err.textContent='模切边距过大，纸张可用区域≤0，请减小边距。';
+    renderEmpty(); return;
+  }
+
+  // 横排：产品宽=L，高=S
+  const hCellW=L+2*b, hCellH=S+2*b;
+  const hRow=Math.floor(uw/hCellW), hCol=Math.floor(uh/hCellH);
+  const hTotal=hRow*hCol;
+  // 竖排：产品宽=S，高=L
+  const vCellW=S+2*b, vCellH=L+2*b;
+  const vRow=Math.floor(uw/vCellW), vCol=Math.floor(uh/vCellH);
+  const vTotal=vRow*vCol;
+
+  $('hRow').textContent=hRow; $('hCol').textContent=hCol; $('hTotal').textContent=hTotal;
+  $('vRow').textContent=vRow; $('vCol').textContent=vCol; $('vTotal').textContent=vTotal;
+
+  const bestH = hTotal>=vTotal;
+  $('tagH').style.display = (hTotal===vTotal? '' : (bestH?'':'none'));
+  $('tagV').style.display = (hTotal===vTotal? '' : (bestH?'none':''));
+  if(hTotal===vTotal){ $('tagH').textContent='并列'; $('tagV').textContent='并列'; }
+  else { $('tagH').textContent='更优'; $('tagV').textContent='更优'; }
+
+  // gridSVG 参数为 (rows=纵向行数, cols=横向列数)；hRow/vRow 是横向列数，hCol/vCol 是纵向行数
+  const resH = hTotal>0 ? gridSVG(W,H,m,b,hCellW,hCellH,hCol,hRow,L,S) : null;
+  const resV = vTotal>0 ? gridSVG(W,H,m,b,vCellW,vCellH,vCol,vRow,L,S) : null;
+  $('svgH').innerHTML = resH ? resH.svg+`<div class="cap">${resH.caption}</div>` : '<div class="hint">该方向放不下任何产品</div>';
+  $('svgV').innerHTML = resV ? resV.svg+`<div class="cap">${resV.caption}</div>` : '<div class="hint">该方向放不下任何产品</div>';
+
+  // 需求1：临界提示（横排/竖排任一方向多排一行/列刚超页边距 5mm 内均提示，并标明方向）
+  const nearCands = [
+    {label:'横排', cellW:hCellW, cellH:hCellH, rows:hCol, cols:hRow},
+    {label:'竖排', cellW:vCellW, cellH:vCellH, rows:vCol, cols:vRow},
+  ];
+  let near=[];
+  for(const o of nearCands){
+    if(o.rows>0 && o.cols>0){
+      const lines = nearMissLines(uw,uh,W,H,m,b,o.cellW,o.cellH,o.rows,o.cols);
+      for(const ln of lines) near.push(`【${o.label}】${ln}`);
+    }
+  }
+  $('near').style.display = near.length ? 'block' : 'none';
+  $('near').innerHTML = near.length ? '⚠ 临界提示：<br>' + near.map(x=>'· '+x).join('<br>') : '';
+
+  // 需求2：混排（横竖混合）
+  const mixed = computeMixed(uw,uh,L,S,b);
+  const pureBest = Math.max(hTotal, vTotal);
+  if(mixed && mixed.total>0){
+    const rm = mixedSVG(mixed,W,H,m,b,uw,uh,L,S);
+    $('resM').style.display='block';
+    $('mTotal').textContent=mixed.total;
+    $('tagM').style.display = (mixed.total>pureBest) ? 'inline-block' : 'none';
+    $('svgM').innerHTML = rm.svg + `<div class="cap">${rm.caption}</div>`;
+    $('mNote').textContent = (mixed.total>pureBest)
+      ? `混排比纯排多 ${mixed.total-pureBest} 个/张，建议用混排。`
+      : `混排 ${mixed.total} 个/张，未优于纯排 ${pureBest} 个/张。`;
+  } else {
+    $('resM').style.display='none';
+  }
+
+  // 对比文案
+  const bestName = bestH ? '横排' : '竖排';
+  const diff = Math.abs(hTotal-vTotal);
+  let msg = `横排每版 <b>${hTotal}</b> 个，竖排每版 <b>${vTotal}</b> 个。`;
+  if(hTotal>0 && vTotal>0){
+    if(diff>0) msg += ` 建议用 <b>${bestName}</b> 排法，多排 ${diff} 个。`;
+    else msg += ` 两种方式数量相同，可任选。`;
+  } else if(hTotal>0){ msg += ` 仅横排可排。`; }
+  else if(vTotal>0){ msg += ` 仅竖排可排。`; }
+  else { msg += ` 当前参数下两种方向都放不下，请调整尺寸或边距。`; }
+  if(mixed && mixed.total>pureBest) msg += ` 混排更优：<b>${mixed.total}</b> 个/张（横竖混合）。`;
+  $('compare').innerHTML = msg;
+}
+
+function renderEmpty(){
+  ['hRow','hCol','hTotal','vRow','vCol','vTotal','mTotal'].forEach(id=>$(id).textContent='0');
+  $('tagH').style.display='none'; $('tagV').style.display='none'; $('tagM').style.display='none';
+  $('svgH').innerHTML=''; $('svgV').innerHTML=''; $('svgM').innerHTML='';
+  $('near').style.display='none'; $('near').innerHTML='';
+  $('compare').innerHTML=''; $('mNote').textContent='';
+}
+
+calc();
+</script>
+</body>
+</html>
